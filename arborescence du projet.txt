@@ -1,0 +1,19 @@
+version_dynamique/
+├── main.c
+├── lib.h
+├── lib.c
+├── categorie.h
+├── categorie.c
+├── kart.h
+├── kart.c
+├── pilote.h
+├── pilote.c
+├── course.h
+├── course.c
+├── ecurie.h
+├── ecurie.c
+└── data/                  <-- Dossier pour sauvegarder les fichiers (.txt ou .bin)
+    ├── categories.txt
+    ├── karts.txt
+    ├── pilotes.txt
+    └── courses.txt
