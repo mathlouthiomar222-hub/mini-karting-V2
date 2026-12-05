@@ -174,6 +174,18 @@ void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories
         return;
     }
 
+    // --- AJOUT : Interdire la double inscription simultanee du meme pilote ---
+    Course *verif = *courses;
+    while (verif != NULL) {
+        if (verif->matricule_pilote == mat &&
+           (strcmp(verif->etat, "en_course") == 0 || strcmp(verif->etat, "en_attente") == 0)) {
+            printf("Erreur : ce pilote a deja une course active ou en attente (#%d).\n", verif->identifiant);
+            return;
+        }
+        verif = verif->suivant;
+    }
+    // -------------------------------------------------------------------------
+
     afficherCategories(categories);
     int idCat = lireEntier("ID de la categorie demandee : ", 1, 1000000);
     Categorie *cat = chercherCategorieParId(categories, idCat);

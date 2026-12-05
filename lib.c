@@ -46,10 +46,19 @@ void lireChaine(const char *message, char *dest, int taille) {
         if (fgets(dest, taille, stdin) == NULL) {
             dest[0] = '\0';
         } else {
-            dest[strcspn(dest, "\n")] = '\0';
+            // Si '\n' n'est pas dans dest, la saisie depassait 'taille' -> on vide le reste du buffer
+            if (strchr(dest, '\n') == NULL) {
+                viderBuffer();
+            } else {
+                dest[strcspn(dest, "\n")] = '\0';
+            }
         }
+
         if (strlen(dest) == 0) {
             printf("Erreur : ce champ ne peut pas etre vide.\n");
+        } else if (strchr(dest, ';') != NULL) {
+            printf("Erreur : le caractere ';' est interdit.\n");
+            dest[0] = '\0'; // Force la boucle do...while a redemander la saisie
         }
     } while (strlen(dest) == 0);
 }
