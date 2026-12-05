@@ -1,0 +1,23 @@
+MathlouthiOmar_Info1_V2/
+├── MathlouthiOmar_Info1_V2.cbp      <-- projet Code::Blocks
+├── MathlouthiOmar_Info1_V2.depend   <-- dependances (genere par Code::Blocks)
+├── MathlouthiOmar_Info1_V2.layout   <-- disposition des onglets (genere par Code::Blocks)
+├── main.c
+├── lib.h            (enums EtatKart, EtatCourse, Niveau + saisies securisees)
+├── lib.c
+├── categorie.h
+├── categorie.c
+├── Kart.h
+├── Kart.c
+├── pilote.h
+├── pilote.c
+├── Course.h
+├── Course.c
+├── ecurie.h
+├── ecurie.c
+└── data/            <-- charges une seule fois au demarrage, sauvegardes une seule fois a la sortie
+    ├── categories.txt    (#next=N puis id;nom;prix;duree_max;niveau;temps_tour)
+    ├── karts.txt         (#next=N puis id;cat;max;compteur;prix;cout_rev;etat;course;date_dispo)
+    ├── pilotes.txt       (#next=N puis matricule;nom;niveau;nb_courses)
+    ├── inscriptions.txt  (#next=N puis id;pilote;cat;etat;date;nb_tours)
+    └── caisse.txt

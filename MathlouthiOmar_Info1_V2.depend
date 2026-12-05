@@ -1,0 +1,57 @@
+# depslib dependency file v1.0
+1796493007 source:c:\users\kcheb\desktop\karting\categorie.c
+	"categorie.h"
+
+1796493007 source:c:\users\kcheb\desktop\karting\Course.c
+	"Course.h"
+
+1796493007 source:c:\users\kcheb\desktop\karting\ecurie.c
+	"ecurie.h"
+
+1796493007 source:c:\users\kcheb\desktop\karting\Kart.c
+	"Kart.h"
+
+1796493007 source:c:\users\kcheb\desktop\karting\lib.c
+	"lib.h"
+
+1796493007 source:c:\users\kcheb\desktop\karting\main.c
+	"lib.h"
+	"categorie.h"
+	"pilote.h"
+	"Kart.h"
+	"Course.h"
+	"ecurie.h"
+
+1796493007 source:c:\users\kcheb\desktop\karting\pilote.c
+	"pilote.h"
+
+1796493007 c:\users\kcheb\desktop\karting\lib.h
+	<stdio.h>
+	<stdlib.h>
+	<string.h>
+	<time.h>
+	<direct.h>
+	<sys/stat.h>
+
+1796493007 c:\users\kcheb\desktop\karting\categorie.h
+	"lib.h"
+
+1796493007 c:\users\kcheb\desktop\karting\pilote.h
+	"lib.h"
+
+1796493007 c:\users\kcheb\desktop\karting\Kart.h
+	"lib.h"
+	"categorie.h"
+
+1796493007 c:\users\kcheb\desktop\karting\Course.h
+	"lib.h"
+	"pilote.h"
+	"categorie.h"
+
+1796493007 c:\users\kcheb\desktop\karting\ecurie.h
+	"lib.h"
+	"categorie.h"
+	"pilote.h"
+	"Kart.h"
+	"Course.h"
+
