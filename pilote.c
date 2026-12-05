@@ -1,10 +1,42 @@
 #include "pilote.h"
 
-Pilote* chercherPiloteParMatricule(Pilote *tete, int mat) {
-    Pilote *c = tete;
-    while (c != NULL) {
-        if (c->matricule == mat) return c;
-        c = c->suivant;
+static int nextMatriculePilote = 1;
+
+static void saisirNiveauPilote(char *dest) {
+    int choix = lireEntier("Niveau du pilote (1. Debutant | 2. Intermediaire | 3. Expert) : ", 1, 3);
+    if (choix == 1) strcpy(dest, "Debutant");
+    else if (choix == 2) strcpy(dest, "Intermediaire");
+    else strcpy(dest, "Expert");
+}
+
+// --- Fonctions unitaires sur un element ---
+Pilote saisirPilote(int matricule) {
+    Pilote p;
+    p.matricule = matricule;
+    lireChaine("Nom complet du pilote : ", p.nom, sizeof(p.nom));
+    saisirNiveauPilote(p.niveau);
+    p.nb_courses = 0;
+    p.suivant = NULL;
+    return p;
+}
+
+void afficherPilote(Pilote p) {
+    printf("Pilote #%d | Nom: %s | Niveau: %s | Courses realisees: %d\n",
+           p.matricule, p.nom, p.niveau, p.nb_courses);
+}
+
+void modifierUnPilote(Pilote *p) {
+    if (p == NULL) return;
+    lireChaine("Nouveau nom du pilote : ", p->nom, sizeof(p->nom));
+    saisirNiveauPilote(p->niveau);
+}
+
+// --- Fonctions sur la liste chainee ---
+Pilote* chercherPiloteParMatricule(Pilote *tete, int matricule) {
+    Pilote *p = tete;
+    while (p != NULL) {
+        if (p->matricule == matricule) return p;
+        p = p->suivant;
     }
     return NULL;
 }
@@ -13,29 +45,16 @@ void ajouterPilote(Pilote **tete) {
     Pilote *nouveau = (Pilote*)malloc(sizeof(Pilote));
     if (nouveau == NULL) return;
 
-    printf("Nom complet du pilote : ");
-    fgets(nouveau->nom, sizeof(nouveau->nom), stdin);
-    nouveau->nom[strcspn(nouveau->nom, "\n")] = '\0';
+    *nouveau = saisirPilote(nextMatriculePilote++);
 
-    printf("Niveau (Debutant / Intermediaire / Expert) : ");
-    fgets(nouveau->niveau, sizeof(nouveau->niveau), stdin);
-    nouveau->niveau[strcspn(nouveau->niveau, "\n")] = '\0';
-
-    nouveau->nb_courses = 0;
-    nouveau->suivant = NULL;
-
-    // Auto-generation du matricule
     if (*tete == NULL) {
-        nouveau->matricule = 1;
         *tete = nouveau;
     } else {
-        Pilote *c = *tete;
-        while (c->suivant != NULL) c = c->suivant;
-        nouveau->matricule = c->matricule + 1;
-        c->suivant = nouveau;
+        Pilote *p = *tete;
+        while (p->suivant != NULL) p = p->suivant;
+        p->suivant = nouveau;
     }
-
-    printf("Pilote #%d (%s) enregistre avec succes !\n", nouveau->matricule, nouveau->nom);
+    printf("Pilote #%d (%s) ajoute avec succes.\n", nouveau->matricule, nouveau->nom);
 }
 
 void afficherPilotes(Pilote *tete) {
@@ -44,81 +63,47 @@ void afficherPilotes(Pilote *tete) {
         return;
     }
     printf("\n--- LISTE DES PILOTES ---\n");
-    Pilote *c = tete;
-    while (c != NULL) {
-        printf("Matricule: %d | Nom: %-20s | Niveau: %-14s | Courses: %d\n",
-               c->matricule, c->nom, c->niveau, c->nb_courses);
-        c = c->suivant;
+    Pilote *p = tete;
+    while (p != NULL) {
+        afficherPilote(*p);
+        p = p->suivant;
     }
 }
 
 void afficherUnPilote(Pilote *tete) {
-    int mat;
-    printf("Matricule du pilote : ");
-    scanf("%d", &mat);
-    viderBuffer();
-
+    int mat = lireEntier("Matricule du pilote : ", 1, 1000000);
     Pilote *p = chercherPiloteParMatricule(tete, mat);
     if (p == NULL) {
         printf("Pilote introuvable.\n");
         return;
     }
-    printf("Matricule: %d | Nom: %s | Niveau: %s | Courses effectuees: %d\n",
-           p->matricule, p->nom, p->niveau, p->nb_courses);
+    afficherPilote(*p);
 }
 
 void modifierPilote(Pilote *tete) {
-    int mat;
-    printf("Matricule du pilote a modifier : ");
-    scanf("%d", &mat);
-    viderBuffer();
-
+    if (tete == NULL) {
+        printf("Aucun pilote a modifier.\n");
+        return;
+    }
+    afficherPilotes(tete);
+    int mat = lireEntier("Matricule du pilote a modifier : ", 1, 1000000);
     Pilote *p = chercherPiloteParMatricule(tete, mat);
     if (p == NULL) {
         printf("Pilote introuvable.\n");
         return;
     }
-
-    printf("Nouveau nom (%s) : ", p->nom);
-    fgets(p->nom, sizeof(p->nom), stdin);
-    p->nom[strcspn(p->nom, "\n")] = '\0';
-
-    printf("Nouveau niveau (%s) : ", p->niveau);
-    fgets(p->niveau, sizeof(p->niveau), stdin);
-    p->niveau[strcspn(p->niveau, "\n")] = '\0';
-
+    modifierUnPilote(p);
     printf("Pilote #%d modifie avec succes.\n", p->matricule);
-}
-
-void supprimerPilote(Pilote **tete) {
-    int mat;
-    printf("Matricule du pilote a supprimer : ");
-    scanf("%d", &mat);
-    viderBuffer();
-
-    Pilote *c = *tete, *prec = NULL;
-    while (c != NULL && c->matricule != mat) {
-        prec = c;
-        c = c->suivant;
-    }
-    if (c == NULL) {
-        printf("Pilote introuvable.\n");
-        return;
-    }
-    if (prec == NULL) *tete = c->suivant;
-    else prec->suivant = c->suivant;
-
-    free(c);
-    printf("Pilote #%d supprime.\n", mat);
 }
 
 void sauvegarderPilotes(Pilote *tete) {
     FILE *f = fopen(FICHIER_PILOTES, "w");
     if (f == NULL) return;
-    Pilote *c = tete;
-    while (c != NULL) {
-        fprintf(f, "%d;%s;%s;%d\n", c->matricule, c->nom, c->niveau, c->nb_courses);
-        c = c->suivant;
+    Pilote *p = tete;
+    while (p != NULL) {
+        fprintf(f, "%d;%s;%s;%d\n",
+                p->matricule, p->nom, p->niveau, p->nb_courses);
+        p = p->suivant;
     }
     fclose(f);
 }
@@ -130,6 +115,9 @@ void chargerPilotes(Pilote **tete) {
     Pilote temp;
     while (fscanf(f, "%d;%59[^;];%29[^;];%d\n",
                   &temp.matricule, temp.nom, temp.niveau, &temp.nb_courses) == 4) {
+        if (temp.matricule >= nextMatriculePilote) {
+            nextMatriculePilote = temp.matricule + 1;
+        }
         Pilote *nouveau = (Pilote*)malloc(sizeof(Pilote));
         if (nouveau == NULL) break;
         *nouveau = temp;
@@ -137,20 +125,20 @@ void chargerPilotes(Pilote **tete) {
 
         if (*tete == NULL) *tete = nouveau;
         else {
-            Pilote *c = *tete;
-            while (c->suivant != NULL) c = c->suivant;
-            c->suivant = nouveau;
+            Pilote *p = *tete;
+            while (p->suivant != NULL) p = p->suivant;
+            p->suivant = nouveau;
         }
     }
     fclose(f);
 }
 
 void libererPilotes(Pilote **tete) {
-    Pilote *c = *tete;
-    while (c != NULL) {
-        Pilote *suiv = c->suivant;
-        free(c);
-        c = suiv;
+    Pilote *p = *tete;
+    while (p != NULL) {
+        Pilote *suiv = p->suivant;
+        free(p);
+        p = suiv;
     }
     *tete = NULL;
 }

@@ -14,10 +14,16 @@ typedef struct Course {
     struct Course *suivant;
 } Course;
 
+// Fonctions unitaires sur un element
+Course saisirCourse(int id, int matPilote, int idCat, const char *etatInitial);
+void afficherCourse(Course c);
+void modifierUneCourse(Course *c, Pilote *pilotes);
+
+// Fonctions sur la liste chainee
 Course* creerCourse(Course **tete, int matPilote, int idCat, const char *etatInitial);
 void afficherCourses(Course *tete);
 void afficherUneCourse(Course *tete);
-void modifierCourse(Course *tete, Pilote *pilotes, Categorie *categories);
+void modifierCourse(Course *tete, Pilote *pilotes);
 void supprimerCourse(Course **tete);
 Course* chercherCourseParId(Course *tete, int id);
 void sauvegarderCourses(Course *tete);

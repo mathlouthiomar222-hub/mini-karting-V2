@@ -17,14 +17,19 @@ typedef struct Kart {
     struct Kart *suivant;
 } Kart;
 
+// Fonctions unitaires sur un element
+Kart saisirKart(int id, int idCat, float prixAchat);
+void afficherKart(Kart k);
+void modifierUnKart(Kart *k);
+
+// Fonctions sur la liste chainee
 void ajouterKart(Kart **tete, Categorie *categories, float *caisse);
 void afficherKarts(Kart *tete);
 void afficherUnKart(Kart *tete);
-void modifierKart(Kart *tete, Categorie *categories);
-void supprimerKart(Kart **tete);
+void modifierKart(Kart *tete);
 Kart* chercherKartParId(Kart *tete, int id);
 Kart* chercherKartParCategorie(Kart *tete, int idCat);
-void actualiserEtatsKarts(Kart *tete); // Met a jour automatiquement les karts dont le temps est ecoule
+void actualiserEtatsKarts(Kart *tete);
 void sauvegarderKarts(Kart *tete);
 void chargerKarts(Kart **tete);
 void libererKarts(Kart **tete);

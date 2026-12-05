@@ -1,10 +1,45 @@
 #include "categorie.h"
 
+static int nextIdCategorie = 1;
+
+static void saisirNiveauCategorie(char *dest) {
+    int choix = lireEntier("Niveau (1. Debutant | 2. Intermediaire | 3. Expert) : ", 1, 3);
+    if (choix == 1) strcpy(dest, "Debutant");
+    else if (choix == 2) strcpy(dest, "Intermediaire");
+    else strcpy(dest, "Expert");
+}
+
+// --- Fonctions unitaires sur un element ---
+Categorie saisirCategorie(int id) {
+    Categorie c;
+    c.identifiant = id;
+    lireChaine("Nom de la categorie : ", c.nom, sizeof(c.nom));
+    c.prix_inscription = lireFlottant("Prix d'inscription (pieces > 0) : ", 0.01f, 100000.0f);
+    c.duree_reservation = lireEntier("Duree de reservation (minutes >= 1) : ", 1, 1440);
+    saisirNiveauCategorie(c.niveau);
+    c.suivant = NULL;
+    return c;
+}
+
+void afficherCategorie(Categorie c) {
+    printf("Categorie #%d | Nom: %s | Prix: %.2f pieces | Duree: %d min | Niveau: %s\n",
+           c.identifiant, c.nom, c.prix_inscription, c.duree_reservation, c.niveau);
+}
+
+void modifierUneCategorie(Categorie *c) {
+    if (c == NULL) return;
+    lireChaine("Nouveau nom : ", c->nom, sizeof(c->nom));
+    c->prix_inscription = lireFlottant("Nouveau prix d'inscription (> 0) : ", 0.01f, 100000.0f);
+    c->duree_reservation = lireEntier("Nouvelle duree de reservation (min >= 1) : ", 1, 1440);
+    saisirNiveauCategorie(c->niveau);
+}
+
+// --- Fonctions sur la liste chainee ---
 Categorie* chercherCategorieParId(Categorie *tete, int id) {
-    Categorie *courant = tete;
-    while (courant != NULL) {
-        if (courant->identifiant == id) return courant;
-        courant = courant->suivant;
+    Categorie *c = tete;
+    while (c != NULL) {
+        if (c->identifiant == id) return c;
+        c = c->suivant;
     }
     return NULL;
 }
@@ -13,36 +48,16 @@ void ajouterCategorie(Categorie **tete) {
     Categorie *nouveau = (Categorie*)malloc(sizeof(Categorie));
     if (nouveau == NULL) return;
 
-    printf("Nom de la categorie (Sprint, Endurance, Junior...) : ");
-    fgets(nouveau->nom, sizeof(nouveau->nom), stdin);
-    nouveau->nom[strcspn(nouveau->nom, "\n")] = '\0';
+    *nouveau = saisirCategorie(nextIdCategorie++);
 
-    printf("Prix d'inscription (pieces) : ");
-    scanf("%f", &nouveau->prix_inscription);
-    viderBuffer();
-
-    printf("Duree de reservation (minutes) : ");
-    scanf("%d", &nouveau->duree_reservation);
-    viderBuffer();
-
-    printf("Niveau requis (Debutant / Intermediaire / Expert) : ");
-    fgets(nouveau->niveau, sizeof(nouveau->niveau), stdin);
-    nouveau->niveau[strcspn(nouveau->niveau, "\n")] = '\0';
-
-    nouveau->suivant = NULL;
-
-    // Auto-generation de l'identifiant
     if (*tete == NULL) {
-        nouveau->identifiant = 1;
         *tete = nouveau;
     } else {
-        Categorie *courant = *tete;
-        while (courant->suivant != NULL) courant = courant->suivant;
-        nouveau->identifiant = courant->identifiant + 1;
-        courant->suivant = nouveau;
+        Categorie *c = *tete;
+        while (c->suivant != NULL) c = c->suivant;
+        c->suivant = nouveau;
     }
-
-    printf("Categorie #%d (%s) ajoutee avec succes !\n", nouveau->identifiant, nouveau->nom);
+    printf("Categorie #%d (%s) ajoutee avec succes.\n", nouveau->identifiant, nouveau->nom);
 }
 
 void afficherCategories(Categorie *tete) {
@@ -53,78 +68,35 @@ void afficherCategories(Categorie *tete) {
     printf("\n--- LISTE DES CATEGORIES ---\n");
     Categorie *c = tete;
     while (c != NULL) {
-        printf("ID: %d | Nom: %-15s | Prix: %.2f | Duree: %d min | Niveau: %s\n",
-               c->identifiant, c->nom, c->prix_inscription, c->duree_reservation, c->niveau);
+        afficherCategorie(*c);
         c = c->suivant;
     }
 }
 
 void afficherUneCategorie(Categorie *tete) {
-    int id;
-    printf("ID de la categorie a afficher : ");
-    scanf("%d", &id);
-    viderBuffer();
-
+    int id = lireEntier("ID de la categorie : ", 1, 1000000);
     Categorie *c = chercherCategorieParId(tete, id);
     if (c == NULL) {
         printf("Categorie introuvable.\n");
         return;
     }
-    printf("ID: %d | Nom: %s | Prix: %.2f | Duree: %d min | Niveau: %s\n",
-           c->identifiant, c->nom, c->prix_inscription, c->duree_reservation, c->niveau);
+    afficherCategorie(*c);
 }
 
 void modifierCategorie(Categorie *tete) {
-    int id;
-    printf("ID de la categorie a modifier : ");
-    scanf("%d", &id);
-    viderBuffer();
-
+    if (tete == NULL) {
+        printf("Aucune categorie a modifier.\n");
+        return;
+    }
+    afficherCategories(tete);
+    int id = lireEntier("ID de la categorie a modifier : ", 1, 1000000);
     Categorie *c = chercherCategorieParId(tete, id);
     if (c == NULL) {
         printf("Categorie introuvable.\n");
         return;
     }
-
-    printf("Nouveau nom (%s) : ", c->nom);
-    fgets(c->nom, sizeof(c->nom), stdin);
-    c->nom[strcspn(c->nom, "\n")] = '\0';
-
-    printf("Nouveau prix d'inscription (%.2f) : ", c->prix_inscription);
-    scanf("%f", &c->prix_inscription);
-    viderBuffer();
-
-    printf("Nouvelle duree de reservation (%d min) : ", c->duree_reservation);
-    scanf("%d", &c->duree_reservation);
-    viderBuffer();
-
-    printf("Nouveau niveau (%s) : ", c->niveau);
-    fgets(c->niveau, sizeof(c->niveau), stdin);
-    c->niveau[strcspn(c->niveau, "\n")] = '\0';
-
+    modifierUneCategorie(c);
     printf("Categorie #%d modifiee avec succes.\n", c->identifiant);
-}
-
-void supprimerCategorie(Categorie **tete) {
-    int id;
-    printf("ID de la categorie a supprimer : ");
-    scanf("%d", &id);
-    viderBuffer();
-
-    Categorie *courant = *tete, *prec = NULL;
-    while (courant != NULL && courant->identifiant != id) {
-        prec = courant;
-        courant = courant->suivant;
-    }
-    if (courant == NULL) {
-        printf("Categorie introuvable.\n");
-        return;
-    }
-    if (prec == NULL) *tete = courant->suivant;
-    else prec->suivant = courant->suivant;
-
-    free(courant);
-    printf("Categorie #%d supprimee.\n", id);
 }
 
 void sauvegarderCategories(Categorie *tete) {
@@ -147,6 +119,9 @@ void chargerCategories(Categorie **tete) {
     while (fscanf(f, "%d;%49[^;];%f;%d;%29[^\n]\n",
                   &temp.identifiant, temp.nom, &temp.prix_inscription,
                   &temp.duree_reservation, temp.niveau) == 5) {
+        if (temp.identifiant >= nextIdCategorie) {
+            nextIdCategorie = temp.identifiant + 1;
+        }
         Categorie *nouveau = (Categorie*)malloc(sizeof(Categorie));
         if (nouveau == NULL) break;
         *nouveau = temp;
@@ -163,11 +138,11 @@ void chargerCategories(Categorie **tete) {
 }
 
 void libererCategories(Categorie **tete) {
-    Categorie *courant = *tete;
-    while (courant != NULL) {
-        Categorie *suiv = courant->suivant;
-        free(courant);
-        courant = suiv;
+    Categorie *c = *tete;
+    while (c != NULL) {
+        Categorie *suiv = c->suivant;
+        free(c);
+        c = suiv;
     }
     *tete = NULL;
 }

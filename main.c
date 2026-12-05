@@ -12,6 +12,9 @@ int main() {
     Course *courses = NULL;
     float caisse = 2000.0f;
 
+    // Creation automatique du dossier data/ s'il n'existe pas encore
+    CREER_DOSSIER("data");
+
     // 1. Chargement initial unique depuis les fichiers
     chargerCategories(&categories);
     chargerPilotes(&pilotes);

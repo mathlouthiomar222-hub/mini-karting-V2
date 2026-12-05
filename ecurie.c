@@ -19,22 +19,128 @@ void sauvegarderCaisse(float caisse) {
 void chargerCaisse(float *caisse) {
     FILE *f = fopen(FICHIER_CAISSE, "r");
     if (f == NULL) {
-        *caisse = 2000.0f; // Solde initial par defaut selon exemple CDC
+        *caisse = 2000.0f;
         return;
     }
-    if (fscanf(f, "%f", caisse) != 1) {
+    if (fscanf(f, "%f", caisse) != 1 || *caisse < 0.0f) {
         *caisse = 2000.0f;
     }
     fclose(f);
 }
 
-// Met a jour les courses terminees et demarre les courses en attente si le kart est libre
-void actualiserSysteme(Course *courses, Pilote *pilotes, Categorie *categories, Kart *karts, float *caisse) {
+// --- Suppressions avec controle strict d'integrite referentielle ---
+void supprimerCategorieSecurisee(Categorie **categories, Kart *karts, Course *courses) {
+    if (*categories == NULL) {
+        printf("Aucune categorie a supprimer.\n");
+        return;
+    }
+    afficherCategories(*categories);
+    int id = lireEntier("ID de la categorie a supprimer : ", 1, 1000000);
+
+    Categorie *cat = *categories, *prec = NULL;
+    while (cat != NULL && cat->identifiant != id) {
+        prec = cat;
+        cat = cat->suivant;
+    }
+    if (cat == NULL) {
+        printf("Categorie introuvable.\n");
+        return;
+    }
+    if (chercherKartParCategorie(karts, id) != NULL) {
+        printf("Suppression refusee : un kart est encore affecte a cette categorie.\n");
+        return;
+    }
+    Course *c = courses;
+    while (c != NULL) {
+        if (c->id_categorie == id) {
+            printf("Suppression refusee : cette categorie est referencee par la course #%d.\n", c->identifiant);
+            return;
+        }
+        c = c->suivant;
+    }
+
+    if (prec == NULL) *categories = cat->suivant;
+    else prec->suivant = cat->suivant;
+    free(cat);
+    printf("Categorie #%d supprimee avec succes.\n", id);
+}
+
+void supprimerPiloteSecurise(Pilote **pilotes, Course *courses) {
+    if (*pilotes == NULL) {
+        printf("Aucun pilote a supprimer.\n");
+        return;
+    }
+    afficherPilotes(*pilotes);
+    int mat = lireEntier("Matricule du pilote a supprimer : ", 1, 1000000);
+
+    Pilote *p = *pilotes, *prec = NULL;
+    while (p != NULL && p->matricule != mat) {
+        prec = p;
+        p = p->suivant;
+    }
+    if (p == NULL) {
+        printf("Pilote introuvable.\n");
+        return;
+    }
+    Course *c = courses;
+    while (c != NULL) {
+        if (c->matricule_pilote == mat) {
+            printf("Suppression refusee : ce pilote est inscrit dans la course #%d (%s).\n",
+                   c->identifiant, c->etat);
+            return;
+        }
+        c = c->suivant;
+    }
+
+    if (prec == NULL) *pilotes = p->suivant;
+    else prec->suivant = p->suivant;
+    free(p);
+    printf("Pilote #%d supprime avec succes.\n", mat);
+}
+
+void supprimerKartSecurise(Kart **karts, Course *courses) {
+    if (*karts == NULL) {
+        printf("Aucun kart a supprimer.\n");
+        return;
+    }
+    actualiserEtatsKarts(*karts);
+    afficherKarts(*karts);
+    int id = lireEntier("ID du kart a supprimer : ", 1, 1000000);
+
+    Kart *k = *karts, *prec = NULL;
+    while (k != NULL && k->identifiant != id) {
+        prec = k;
+        k = k->suivant;
+    }
+    if (k == NULL) {
+        printf("Kart introuvable.\n");
+        return;
+    }
+    if (strcmp(k->etat, "en_course") == 0) {
+        printf("Suppression refusee : ce kart est actuellement 'en_course'.\n");
+        return;
+    }
+    Course *c = courses;
+    while (c != NULL) {
+        if (c->id_categorie == k->id_categorie && strcmp(c->etat, "en_attente") == 0) {
+            printf("Suppression refusee : la course #%d est 'en_attente' sur la categorie de ce kart.\n", c->identifiant);
+            return;
+        }
+        c = c->suivant;
+    }
+
+    if (prec == NULL) *karts = k->suivant;
+    else prec->suivant = k->suivant;
+    free(k);
+    printf("Kart #%d supprime avec succes.\n", id);
+}
+
+// --- Logique metier & temps reel ---
+void actualiserSysteme(Course *courses, Pilote *pilotes, Kart *karts) {
     time_t maintenant = time(NULL);
     Kart *k = karts;
     while (k != NULL) {
         if (strcmp(k->etat, "en_course") == 0 && difftime(maintenant, k->date_disponibilite) >= 0) {
-            // Marquer la course associee comme realisee
             Course *c = chercherCourseParId(courses, k->course_en_cours);
             if (c != NULL && strcmp(c->etat, "en_course") == 0) {
                 strcpy(c->etat, "realisee");
@@ -53,7 +159,7 @@ void actualiserSysteme(Course *courses, Pilote *pilotes, Categorie *categories, 
 }
 
 void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories, Kart *karts, float *caisse) {
-    actualiserSysteme(*courses, pilotes, categories, karts, caisse);
+    actualiserSysteme(*courses, pilotes, karts);
 
     if (pilotes == NULL || categories == NULL) {
         printf("Erreur : il faut au moins un pilote et une categorie.\n");
@@ -61,11 +167,7 @@ void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories
     }
 
     afficherPilotes(pilotes);
-    int mat;
-    printf("Matricule du pilote : ");
-    scanf("%d", &mat);
-    viderBuffer();
-
+    int mat = lireEntier("Matricule du pilote : ", 1, 1000000);
     Pilote *p = chercherPiloteParMatricule(pilotes, mat);
     if (p == NULL) {
         printf("Pilote introuvable.\n");
@@ -73,20 +175,15 @@ void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories
     }
 
     afficherCategories(categories);
-    int idCat;
-    printf("ID de la categorie demandee : ");
-    scanf("%d", &idCat);
-    viderBuffer();
-
+    int idCat = lireEntier("ID de la categorie demandee : ", 1, 1000000);
     Categorie *cat = chercherCategorieParId(categories, idCat);
     if (cat == NULL) {
         printf("Categorie introuvable.\n");
         return;
     }
 
-    // Verification coherence niveau (Section 3.1.1)
     if (strlen(cat->niveau) > 0 && strcmp(p->niveau, cat->niveau) != 0) {
-        printf("Avertissement : niveau du pilote (%s) different du niveau de la categorie (%s).\n",
+        printf("Avertissement : niveau du pilote (%s) different de la categorie (%s).\n",
                p->niveau, cat->niveau);
     }
 
@@ -96,16 +193,14 @@ void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories
         return;
     }
 
-    // Cas 1 : Kart en attente de revision ou en revision
     if (strcmp(k->etat, "attente_revision") == 0 || strcmp(k->etat, "revision") == 0) {
-        printf("Kart #%d indisponible : il est en '%s' (%d/%d courses). Revision requise avant toute course !\n",
+        printf("Kart #%d indisponible (%s : %d/%d courses). Revision requise !\n",
                k->identifiant, k->etat, k->compteur_courses, k->max_courses);
         Course *c = creerCourse(courses, mat, idCat, "en_attente");
         if (c != NULL) printf("Inscription #%d enregistree 'en_attente'.\n", c->identifiant);
         return;
     }
 
-    // Cas 2 : Kart actuellement en course -> calcul du temps restant
     if (strcmp(k->etat, "en_course") == 0) {
         double secRestantes = difftime(k->date_disponibilite, time(NULL));
         int minRestantes = (int)(secRestantes / 60.0) + 1;
@@ -117,7 +212,6 @@ void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories
         return;
     }
 
-    // Cas 3 : Kart LIBRE -> lancement immediat de la course !
     Course *c = creerCourse(courses, mat, idCat, "en_course");
     if (c == NULL) return;
 
@@ -134,7 +228,7 @@ void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories
 }
 
 void lancerCoursesEnAttente(Course *courses, Pilote *pilotes, Categorie *categories, Kart *karts, float *caisse) {
-    actualiserSysteme(courses, pilotes, categories, karts, caisse);
+    actualiserSysteme(courses, pilotes, karts);
     int lancees = 0;
 
     Course *c = courses;
@@ -142,7 +236,7 @@ void lancerCoursesEnAttente(Course *courses, Pilote *pilotes, Categorie *categor
         if (strcmp(c->etat, "en_attente") == 0) {
             Kart *k = chercherKartParCategorie(karts, c->id_categorie);
             Categorie *cat = chercherCategorieParId(categories, c->id_categorie);
-            if (k != NULL && cat != NULL && strcmp(k->etat, "libre") == 0) {
+            if (k != NULL && cat != NULL && strcmp(k->etat, "libre") == 0 && k->compteur_courses < k->max_courses) {
                 strcpy(c->etat, "en_course");
                 strcpy(k->etat, "en_course");
                 k->course_en_cours = c->identifiant;
@@ -161,16 +255,14 @@ void lancerCoursesEnAttente(Course *courses, Pilote *pilotes, Categorie *categor
     }
 }
 
-void reviserKart(Kart *karts, float *caisse) {
+void reviserKart(Course *courses, Pilote *pilotes, Kart *karts, float *caisse) {
+    actualiserSysteme(courses, pilotes, karts);
     if (karts == NULL) {
         printf("Aucun kart disponible.\n");
         return;
     }
     afficherKarts(karts);
-    int id;
-    printf("ID du kart a reviser : ");
-    scanf("%d", &id);
-    viderBuffer();
+    int id = lireEntier("ID du kart a reviser : ", 1, 1000000);
 
     Kart *k = chercherKartParId(karts, id);
     if (k == NULL) {
@@ -187,7 +279,6 @@ void reviserKart(Kart *karts, float *caisse) {
         return;
     }
 
-    // Section 4.3.3 : deduire cout, remettre compteur a 0, passer etat a libre
     *caisse -= k->cout_revision;
     k->compteur_courses = 0;
     strcpy(k->etat, "libre");
@@ -197,7 +288,7 @@ void reviserKart(Kart *karts, float *caisse) {
 }
 
 void consulterEtatEcurie(Categorie *categories, Pilote *pilotes, Kart *karts, Course *courses, float caisse) {
-    actualiserSysteme(courses, pilotes, categories, karts, &caisse);
+    actualiserSysteme(courses, pilotes, karts);
     printf("\n================ ETAT GLOBAL DE L'ECURIE ================\n");
     printf("Solde Caisse : %.2f pieces\n", caisse);
     afficherCategories(categories);
@@ -206,8 +297,7 @@ void consulterEtatEcurie(Categorie *categories, Pilote *pilotes, Kart *karts, Co
     afficherCourses(courses);
 }
 
-// BONUS (Section 4.4) : Statistiques et classement des pilotes
-void afficherStatistiquesEcurie(Pilote *pilotes, Kart *karts, Course *courses, float caisse) {
+void afficherStatistiquesEcurie(Pilote *pilotes, Course *courses, float caisse) {
     int totalCourses = 0, realisees = 0, enCours = 0, enAttente = 0;
     Course *c = courses;
     while (c != NULL) {
@@ -238,7 +328,7 @@ void afficherStatistiquesEcurie(Pilote *pilotes, Kart *karts, Course *courses, f
     }
 }
 
-void menuCategories(Categorie **categories) {
+void menuCategories(Categorie **categories, Kart *karts, Course *courses) {
     int choix;
     do {
         nettoyerEcran();
@@ -252,23 +342,20 @@ void menuCategories(Categorie **categories) {
         printf("|  5. Supprimer une categorie                      |\n");
         printf("|  0. Retour au menu principal                     |\n");
         printf("+--------------------------------------------------+\n");
-        printf("Votre choix : ");
-        scanf("%d", &choix);
-        viderBuffer();
+        choix = lireEntier("Votre choix : ", 0, 5);
 
         switch (choix) {
             case 1: ajouterCategorie(categories); pauseConsole(); break;
             case 2: afficherCategories(*categories); pauseConsole(); break;
             case 3: afficherUneCategorie(*categories); pauseConsole(); break;
             case 4: modifierCategorie(*categories); pauseConsole(); break;
-            case 5: supprimerCategorie(categories); pauseConsole(); break;
+            case 5: supprimerCategorieSecurisee(categories, karts, courses); pauseConsole(); break;
             case 0: break;
-            default: printf("Choix invalide.\n"); pauseConsole();
         }
     } while (choix != 0);
 }
 
-void menuKarts(Kart **karts, Categorie *categories, float *caisse) {
+void menuKarts(Kart **karts, Categorie *categories, Course *courses, Pilote *pilotes, float *caisse) {
     int choix;
     do {
         nettoyerEcran();
@@ -283,24 +370,21 @@ void menuKarts(Kart **karts, Categorie *categories, float *caisse) {
         printf("|  6. Supprimer un kart                            |\n");
         printf("|  0. Retour au menu principal                     |\n");
         printf("+--------------------------------------------------+\n");
-        printf("Votre choix : ");
-        scanf("%d", &choix);
-        viderBuffer();
+        choix = lireEntier("Votre choix : ", 0, 6);
 
         switch (choix) {
             case 1: ajouterKart(karts, categories, caisse); pauseConsole(); break;
-            case 2: afficherKarts(*karts); pauseConsole(); break;
-            case 3: afficherUnKart(*karts); pauseConsole(); break;
-            case 4: modifierKart(*karts, categories); pauseConsole(); break;
-            case 5: reviserKart(*karts, caisse); pauseConsole(); break;
-            case 6: supprimerKart(karts); pauseConsole(); break;
+            case 2: actualiserSysteme(courses, pilotes, *karts); afficherKarts(*karts); pauseConsole(); break;
+            case 3: actualiserSysteme(courses, pilotes, *karts); afficherUnKart(*karts); pauseConsole(); break;
+            case 4: modifierKart(*karts); pauseConsole(); break;
+            case 5: reviserKart(courses, pilotes, *karts, caisse); pauseConsole(); break;
+            case 6: supprimerKartSecurise(karts, courses); pauseConsole(); break;
             case 0: break;
-            default: printf("Choix invalide.\n"); pauseConsole();
         }
     } while (choix != 0);
 }
 
-void menuPilotes(Pilote **pilotes) {
+void menuPilotes(Pilote **pilotes, Course *courses) {
     int choix;
     do {
         nettoyerEcran();
@@ -314,18 +398,15 @@ void menuPilotes(Pilote **pilotes) {
         printf("|  5. Supprimer un pilote                          |\n");
         printf("|  0. Retour au menu principal                     |\n");
         printf("+--------------------------------------------------+\n");
-        printf("Votre choix : ");
-        scanf("%d", &choix);
-        viderBuffer();
+        choix = lireEntier("Votre choix : ", 0, 5);
 
         switch (choix) {
             case 1: ajouterPilote(pilotes); pauseConsole(); break;
             case 2: afficherPilotes(*pilotes); pauseConsole(); break;
             case 3: afficherUnPilote(*pilotes); pauseConsole(); break;
             case 4: modifierPilote(*pilotes); pauseConsole(); break;
-            case 5: supprimerPilote(pilotes); pauseConsole(); break;
+            case 5: supprimerPiloteSecurise(pilotes, courses); pauseConsole(); break;
             case 0: break;
-            default: printf("Choix invalide.\n"); pauseConsole();
         }
     } while (choix != 0);
 }
@@ -345,23 +426,20 @@ void menuCourses(Course **courses, Pilote *pilotes, Categorie *categories, Kart 
         printf("|  6. Supprimer une course                         |\n");
         printf("|  0. Retour au menu principal                     |\n");
         printf("+--------------------------------------------------+\n");
-        printf("Votre choix : ");
-        scanf("%d", &choix);
-        viderBuffer();
+        choix = lireEntier("Votre choix : ", 0, 6);
 
         switch (choix) {
             case 1: validerInscription(courses, pilotes, categories, karts, caisse); pauseConsole(); break;
             case 2: lancerCoursesEnAttente(*courses, pilotes, categories, karts, caisse); pauseConsole(); break;
             case 3:
-                actualiserSysteme(*courses, pilotes, categories, karts, caisse);
+                actualiserSysteme(*courses, pilotes, karts);
                 afficherCourses(*courses);
                 pauseConsole();
                 break;
             case 4: afficherUneCourse(*courses); pauseConsole(); break;
-            case 5: modifierCourse(*courses, pilotes, categories); pauseConsole(); break;
+            case 5: modifierCourse(*courses, pilotes); pauseConsole(); break;
             case 6: supprimerCourse(courses); pauseConsole(); break;
             case 0: break;
-            default: printf("Choix invalide.\n"); pauseConsole();
         }
     } while (choix != 0);
 }
@@ -369,7 +447,7 @@ void menuCourses(Course **courses, Pilote *pilotes, Categorie *categories, Kart 
 void menuPrincipal(Categorie **categories, Pilote **pilotes, Kart **karts, Course **courses, float *caisse) {
     int choix;
     do {
-        actualiserSysteme(*courses, *pilotes, *categories, *karts, caisse);
+        actualiserSysteme(*courses, *pilotes, *karts);
         nettoyerEcran();
         printf("====================================================\n");
         printf("       GESTION ECURIE KARTING  |  V2 DYNAMIQUE      \n");
@@ -384,19 +462,16 @@ void menuPrincipal(Categorie **categories, Pilote **pilotes, Kart **karts, Cours
         printf("----------------------------------------------------\n");
         printf("  0. Sauvegarder et Quitter\n");
         printf("====================================================\n");
-        printf("Votre choix : ");
-        scanf("%d", &choix);
-        viderBuffer();
+        choix = lireEntier("Votre choix : ", 0, 6);
 
         switch (choix) {
-            case 1: menuCategories(categories); break;
-            case 2: menuKarts(karts, *categories, caisse); break;
-            case 3: menuPilotes(pilotes); break;
+            case 1: menuCategories(categories, *karts, *courses); break;
+            case 2: menuKarts(karts, *categories, *courses, *pilotes, caisse); break;
+            case 3: menuPilotes(pilotes, *courses); break;
             case 4: menuCourses(courses, *pilotes, *categories, *karts, caisse); break;
             case 5: consulterEtatEcurie(*categories, *pilotes, *karts, *courses, *caisse); pauseConsole(); break;
-            case 6: afficherStatistiquesEcurie(*pilotes, *karts, *courses, *caisse); pauseConsole(); break;
+            case 6: afficherStatistiquesEcurie(*pilotes, *courses, *caisse); pauseConsole(); break;
             case 0: printf("Sauvegarde des donnees et liberation memoire...\n"); break;
-            default: printf("Choix invalide.\n"); pauseConsole();
         }
     } while (choix != 0);
 }

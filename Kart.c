@@ -1,5 +1,39 @@
 #include "Kart.h"
 
+static int nextIdKart = 1;
+
+// --- Fonctions unitaires sur un element ---
+Kart saisirKart(int id, int idCat, float prixAchat) {
+    Kart k;
+    k.identifiant = id;
+    k.id_categorie = idCat;
+    k.prix = prixAchat;
+    k.max_courses = lireEntier("Nombre max de courses avant revision (>= 1) : ", 1, 1000);
+    k.cout_revision = lireFlottant("Cout d'une revision mecanique (pieces >= 0) : ", 0.0f, 100000.0f);
+    k.compteur_courses = 0;
+    strcpy(k.etat, "libre");
+    k.course_en_cours = -1;
+    k.date_disponibilite = time(NULL);
+    k.suivant = NULL;
+    return k;
+}
+
+void afficherKart(Kart k) {
+    printf("Kart #%d | Cat: %d | Courses: %d/%d | Prix: %.2f | Rev: %.2f | Etat: %s\n",
+           k.identifiant, k.id_categorie, k.compteur_courses, k.max_courses,
+           k.prix, k.cout_revision, k.etat);
+}
+
+void modifierUnKart(Kart *k) {
+    if (k == NULL) return;
+    k->max_courses = lireEntier("Nouveau max_courses avant revision (>= 1) : ", 1, 1000);
+    k->cout_revision = lireFlottant("Nouveau cout_revision (pieces >= 0) : ", 0.0f, 100000.0f);
+    if (strcmp(k->etat, "libre") == 0 && k->compteur_courses >= k->max_courses) {
+        strcpy(k->etat, "attente_revision");
+    }
+}
+
+// --- Fonctions sur la liste chainee ---
 Kart* chercherKartParId(Kart *tete, int id) {
     Kart *c = tete;
     while (c != NULL) {
@@ -18,7 +52,6 @@ Kart* chercherKartParCategorie(Kart *tete, int idCat) {
     return NULL;
 }
 
-// Verifie si une course en cours est terminee selon time.h
 void actualiserEtatsKarts(Kart *tete) {
     time_t maintenant = time(NULL);
     Kart *k = tete;
@@ -42,27 +75,20 @@ void ajouterKart(Kart **tete, Categorie *categories, float *caisse) {
     }
 
     afficherCategories(categories);
-    int idCat;
-    printf("ID de la categorie associee a ce kart : ");
-    scanf("%d", &idCat);
-    viderBuffer();
+    int idCat = lireEntier("ID de la categorie associee a ce kart : ", 1, 1000000);
 
     if (chercherCategorieParId(categories, idCat) == NULL) {
         printf("Erreur : categorie introuvable.\n");
         return;
     }
 
-    // Verification 1 kart par categorie selon section 2.1 du CDC
+    // Unicite 1 kart par categorie (Section 2.1 du CDC)
     if (chercherKartParCategorie(*tete, idCat) != NULL) {
-        printf("Attention : un kart est deja affecte a cette categorie.\n");
+        printf("Erreur : un kart est deja affecte a cette categorie (1 kart max par categorie).\n");
         return;
     }
 
-    float prixAchat;
-    printf("Prix d'achat du kart (pieces) : ");
-    scanf("%f", &prixAchat);
-    viderBuffer();
-
+    float prixAchat = lireFlottant("Prix d'achat du kart (pieces > 0) : ", 0.01f, 1000000.0f);
     if (*caisse < prixAchat) {
         printf("Fonds insuffisants dans la caisse (Solde : %.2f pieces).\n", *caisse);
         return;
@@ -71,34 +97,14 @@ void ajouterKart(Kart **tete, Categorie *categories, float *caisse) {
     Kart *nouveau = (Kart*)malloc(sizeof(Kart));
     if (nouveau == NULL) return;
 
-    nouveau->id_categorie = idCat;
-    nouveau->prix = prixAchat;
-
-    printf("Nombre max de courses avant revision (ex: 5) : ");
-    scanf("%d", &nouveau->max_courses);
-    viderBuffer();
-
-    printf("Cout d'une revision mecanique (pieces) : ");
-    scanf("%f", &nouveau->cout_revision);
-    viderBuffer();
-
-    nouveau->compteur_courses = 0;
-    strcpy(nouveau->etat, "libre");
-    nouveau->course_en_cours = -1;
-    nouveau->date_disponibilite = time(NULL);
-    nouveau->suivant = NULL;
-
-    // Deduction de la caisse
+    *nouveau = saisirKart(nextIdKart++, idCat, prixAchat);
     *caisse -= prixAchat;
 
-    // Auto-generation de l'identifiant
     if (*tete == NULL) {
-        nouveau->identifiant = 1;
         *tete = nouveau;
     } else {
         Kart *c = *tete;
         while (c->suivant != NULL) c = c->suivant;
-        nouveau->identifiant = c->identifiant + 1;
         c->suivant = nouveau;
     }
 
@@ -115,73 +121,36 @@ void afficherKarts(Kart *tete) {
     printf("\n--- PARC DES KARTS ---\n");
     Kart *k = tete;
     while (k != NULL) {
-        printf("Kart #%d | Cat: %d | Courses: %d/%d | Prix: %.2f | Rev: %.2f | Etat: %s\n",
-               k->identifiant, k->id_categorie, k->compteur_courses, k->max_courses,
-               k->prix, k->cout_revision, k->etat);
+        afficherKart(*k);
         k = k->suivant;
     }
 }
 
 void afficherUnKart(Kart *tete) {
     actualiserEtatsKarts(tete);
-    int id;
-    printf("ID du kart : ");
-    scanf("%d", &id);
-    viderBuffer();
-
+    int id = lireEntier("ID du kart : ", 1, 1000000);
     Kart *k = chercherKartParId(tete, id);
     if (k == NULL) {
         printf("Kart introuvable.\n");
         return;
     }
-    printf("Kart #%d | Categorie: %d | Courses: %d/%d | Prix: %.2f | Cout Rev: %.2f | Etat: %s\n",
-           k->identifiant, k->id_categorie, k->compteur_courses, k->max_courses,
-           k->prix, k->cout_revision, k->etat);
+    afficherKart(*k);
 }
 
-void modifierKart(Kart *tete, Categorie *categories) {
-    int id;
-    printf("ID du kart a modifier : ");
-    scanf("%d", &id);
-    viderBuffer();
-
+void modifierKart(Kart *tete) {
+    if (tete == NULL) {
+        printf("Aucun kart a modifier.\n");
+        return;
+    }
+    afficherKarts(tete);
+    int id = lireEntier("ID du kart a modifier : ", 1, 1000000);
     Kart *k = chercherKartParId(tete, id);
     if (k == NULL) {
         printf("Kart introuvable.\n");
         return;
     }
-
-    printf("Nouveau max_courses (%d) : ", k->max_courses);
-    scanf("%d", &k->max_courses);
-    viderBuffer();
-
-    printf("Nouveau cout_revision (%.2f) : ", k->cout_revision);
-    scanf("%f", &k->cout_revision);
-    viderBuffer();
-
+    modifierUnKart(k);
     printf("Kart #%d modifie avec succes.\n", k->identifiant);
-}
-
-void supprimerKart(Kart **tete) {
-    int id;
-    printf("ID du kart a supprimer : ");
-    scanf("%d", &id);
-    viderBuffer();
-
-    Kart *c = *tete, *prec = NULL;
-    while (c != NULL && c->identifiant != id) {
-        prec = c;
-        c = c->suivant;
-    }
-    if (c == NULL) {
-        printf("Kart introuvable.\n");
-        return;
-    }
-    if (prec == NULL) *tete = c->suivant;
-    else prec->suivant = c->suivant;
-
-    free(c);
-    printf("Kart #%d supprime.\n", id);
 }
 
 void sauvegarderKarts(Kart *tete) {
@@ -206,6 +175,9 @@ void chargerKarts(Kart **tete) {
     while (fscanf(f, "%d;%d;%d;%d;%f;%f;%24[^;];%d;%ld\n",
                   &temp.identifiant, &temp.id_categorie, &temp.max_courses, &temp.compteur_courses,
                   &temp.prix, &temp.cout_revision, temp.etat, &temp.course_en_cours, &dateDispo) == 9) {
+        if (temp.identifiant >= nextIdKart) {
+            nextIdKart = temp.identifiant + 1;
+        }
         temp.date_disponibilite = (time_t)dateDispo;
         Kart *nouveau = (Kart*)malloc(sizeof(Kart));
         if (nouveau == NULL) break;
