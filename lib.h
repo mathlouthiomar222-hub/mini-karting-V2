@@ -6,13 +6,13 @@
 #include <string.h>
 #include <time.h>
 
-// Chemins des fichiers de persistance
 #define FICHIER_CATEGORIES "data/categories.txt"
-#define FICHIER_KARTS      "data/karts.txt"
 #define FICHIER_PILOTES    "data/pilotes.txt"
-#define FICHIER_COURSES    "data/courses.txt"
+#define FICHIER_KARTS      "data/karts.txt"
+#define FICHIER_COURSES    "data/inscriptions.txt"
+#define FICHIER_CAISSE     "data/caisse.txt"
 
-// Fonctions utilitaires communes
 void viderBuffer();
+void pauseConsole();
 
 #endif

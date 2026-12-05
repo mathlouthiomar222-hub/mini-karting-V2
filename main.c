@@ -1,39 +1,40 @@
 #include "lib.h"
 #include "categorie.h"
-#include "kart.h"
 #include "pilote.h"
-#include "course.h"
+#include "Kart.h"
+#include "Course.h"
 #include "ecurie.h"
 
 int main() {
-    // 1. Initialisation des listes chaînées à NULL (aucune limite MAX)
-    Categorie *listeCategories = NULL;
-    Kart *listeKarts = NULL;
-    Pilote *listePilotes = NULL;
-    Course *listeCourses = NULL;
-    float caisse = 1000.0; // Exemple de solde initial
+    Categorie *categories = NULL;
+    Pilote *pilotes = NULL;
+    Kart *karts = NULL;
+    Course *courses = NULL;
+    float caisse = 2000.0f;
 
-    // 2. Chargement automatique des données depuis le dossier data/ au démarrage
-    chargerCategories(&listeCategories);
-    chargerKarts(&listeKarts);
-    chargerPilotes(&listePilotes);
-    chargerCourses(&listeCourses);
+    // 1. Chargement initial unique depuis les fichiers
+    chargerCategories(&categories);
+    chargerPilotes(&pilotes);
+    chargerKarts(&karts);
+    chargerCourses(&courses);
+    chargerCaisse(&caisse);
 
-    // 3. Lancement du menu principal (dans ecurie.c)
-    menuPrincipal(&listeCategories, &listeKarts, &listePilotes, &listeCourses, &caisse);
+    // 2. Execution en memoire dynamique (listes chainees)
+    menuPrincipal(&categories, &pilotes, &karts, &courses, &caisse);
 
-    // 4. Sauvegarde dans les fichiers avant de quitter
-    sauvegarderCategories(listeCategories);
-    sauvegarderKarts(listeKarts);
-    sauvegarderPilotes(listePilotes);
-    sauvegarderCourses(listeCourses);
+    // 3. Sauvegarde finale unique dans les fichiers
+    sauvegarderCategories(categories);
+    sauvegarderPilotes(pilotes);
+    sauvegarderKarts(karts);
+    sauvegarderCourses(courses);
+    sauvegarderCaisse(caisse);
 
-    // 5. Libération propre de toute la mémoire allouée (0 fuite mémoire)
-    libererCategories(&listeCategories);
-    libererKarts(&listeKarts);
-    libererPilotes(&listePilotes);
-    libererCourses(&listeCourses);
+    // 4. Liberation de la memoire dynamique
+    libererCategories(&categories);
+    libererPilotes(&pilotes);
+    libererKarts(&karts);
+    libererCourses(&courses);
 
-    printf("Donnees sauvegardees et memoire liberee. Au revoir !\n");
+    printf("Toutes les donnees sont sauvegardees dans data/. Au revoir !\n");
     return 0;
 }

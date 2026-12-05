@@ -5,19 +5,19 @@
 
 typedef struct Categorie {
     int identifiant;
-    char libelle[50];
-    int puissance;
-    float tarif;
-    struct Categorie *suivant; // Pointeur vers le maillon suivant
+    char nom[50];
+    float prix_inscription;
+    int duree_reservation; // en minutes
+    char niveau[30];       // Debutant, Intermediaire, Expert
+    struct Categorie *suivant;
 } Categorie;
 
-// Opérations CRUD dynamiques
 void ajouterCategorie(Categorie **tete);
 void afficherCategories(Categorie *tete);
+void afficherUneCategorie(Categorie *tete);
+void modifierCategorie(Categorie *tete);
+void supprimerCategorie(Categorie **tete);
 Categorie* chercherCategorieParId(Categorie *tete, int id);
-void supprimerCategorie(Categorie **tete, int id);
-
-// Gestion mémoire et persistance (Fichiers)
 void sauvegarderCategories(Categorie *tete);
 void chargerCategories(Categorie **tete);
 void libererCategories(Categorie **tete);

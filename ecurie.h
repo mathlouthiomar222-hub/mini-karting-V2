@@ -3,17 +3,20 @@
 
 #include "lib.h"
 #include "categorie.h"
-#include "kart.h"
 #include "pilote.h"
-#include "course.h"
+#include "Kart.h"
+#include "Course.h"
 
-void menuPrincipal(Categorie **categories, Kart **karts, Pilote **pilotes, Course **courses, float *caisse);
-void menuCategories(Categorie **categories);
-void menuPilotes(Pilote **pilotes);
-void menuKarts(Kart **karts, Categorie *categories, float *caisse);
-void menuCourses(Course **courses, Pilote *pilotes, Kart *karts, Categorie *categories, float *caisse);
+void nettoyerEcran();
+void sauvegarderCaisse(float caisse);
+void chargerCaisse(float *caisse);
 
-void terminerCourse(Course *courses, Kart *karts, Categorie *categories, float *caisse);
+void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories, Kart *karts, float *caisse);
+void lancerCoursesEnAttente(Course *courses, Pilote *pilotes, Categorie *categories, Kart *karts, float *caisse);
 void reviserKart(Kart *karts, float *caisse);
+void consulterEtatEcurie(Categorie *categories, Pilote *pilotes, Kart *karts, Course *courses, float caisse);
+void afficherStatistiquesEcurie(Pilote *pilotes, Kart *karts, Course *courses, float caisse);
+
+void menuPrincipal(Categorie **categories, Pilote **pilotes, Kart **karts, Course **courses, float *caisse);
 
 #endif
