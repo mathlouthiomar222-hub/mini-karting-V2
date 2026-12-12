@@ -103,13 +103,6 @@ void ajouterCourse(Course tab[], int *nb,
         return;
     }
 
-    for (int i = 0; i < *nb; i++) {
-        if (tab[i].matricule_pilote == mat && (tab[i].etat == EN_ATTENTE || tab[i].etat == EN_COURS)) {
-            printf("Erreur : ce pilote a deja une course active ou en attente (#%d).\n", tab[i].identifiant);
-            return;
-        }
-    }
-
     afficherCategories(categories, nbCategories);
     int idCat = lireEntier("ID de la categorie demandee : ", 1, INT_MAX, &ok);
     if (!ok) return;

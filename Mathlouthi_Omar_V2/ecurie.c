@@ -246,10 +246,22 @@ static void demarrerCourse(Course *c, Kart *k, const Categorie *cat, time_t debu
     fin->total_recettes += cat->prix_inscription;
 }
 
-static Course* premiereCourseEnAttente(Course *courses, int idCat) {
+static Course* piloteEnCourse(Course *courses, int matPilote) {
     Course *c = courses;
     while (c != NULL) {
-        if (c->etat == EN_ATTENTE && c->id_categorie == idCat) return c;
+        if (c->matricule_pilote == matPilote && c->etat == EN_COURS) return c;
+        c = c->suivant;
+    }
+    return NULL;
+}
+
+static Course* premiereCourseEnAttenteEligible(Course *courses, int idCat) {
+    Course *c = courses;
+    while (c != NULL) {
+        if (c->etat == EN_ATTENTE && c->id_categorie == idCat &&
+            piloteEnCourse(courses, c->matricule_pilote) == NULL) {
+            return c;
+        }
         c = c->suivant;
     }
     return NULL;
@@ -278,42 +290,65 @@ static int executerRevision(Kart *k, StatsFinancieres *fin) {
 int actualiserSysteme(Categorie *categories, Pilote *pilotes, Kart *karts, Course *courses, StatsFinancieres *fin) {
     time_t maintenant = time(NULL);
     int demarrees = 0;
-    Kart *k = karts;
 
-    while (k != NULL) {
-        time_t debut = maintenant;
-        int continuer = 1;
-
-        while (continuer) {
-            continuer = 0;
-
-            if (k->etat == EN_COURSE && difftime(maintenant, k->date_disponibilite) >= 0.0) {
-                Course *c = chercherCourseParId(courses, k->course_en_cours);
-                if (c != NULL && c->etat == EN_COURS) {
-                    c->etat = REALISEE;
-                    Pilote *p = chercherPiloteParMatricule(pilotes, c->matricule_pilote);
-                    if (p != NULL) p->nb_courses++;
+    /* Traitement chronologique de toutes les fins de courses et revisions echues */
+    for (;;) {
+        Kart *bestK = NULL;
+        Kart *k = karts;
+        while (k != NULL) {
+            if ((k->etat == EN_COURSE || k->etat == REVISION) &&
+                difftime(maintenant, k->date_disponibilite) >= 0.0) {
+                if (bestK == NULL || difftime(k->date_disponibilite, bestK->date_disponibilite) < 0.0) {
+                    bestK = k;
                 }
-                k->course_en_cours = -1;
-                k->etat = (k->compteur_courses >= k->max_courses) ? ATTENTE_REVISION : LIBRE;
-                debut = k->date_disponibilite;
-                continuer = 1;
-            } else if (k->etat == REVISION && difftime(maintenant, k->date_disponibilite) >= 0.0) {
-                k->etat = LIBRE;
-                debut = k->date_disponibilite;
-                continuer = 1;
-            } else if (k->etat == LIBRE && k->compteur_courses < k->max_courses) {
-                Course *c = premiereCourseEnAttente(courses, k->id_categorie);
+            }
+            k = k->suivant;
+        }
+        if (bestK == NULL) break;
+
+        time_t tEvent = bestK->date_disponibilite;
+        if (bestK->etat == EN_COURSE) {
+            Course *c = chercherCourseParId(courses, bestK->course_en_cours);
+            if (c != NULL && c->etat == EN_COURS) {
+                c->etat = REALISEE;
+                Pilote *p = chercherPiloteParMatricule(pilotes, c->matricule_pilote);
+                if (p != NULL) p->nb_courses++;
+            }
+            bestK->course_en_cours = -1;
+            bestK->etat = (bestK->compteur_courses >= bestK->max_courses) ? ATTENTE_REVISION : LIBRE;
+        } else {
+            bestK->etat = LIBRE;
+        }
+
+        /* Lancer les courses en attente eligibles a l'instant exact tEvent */
+        k = karts;
+        while (k != NULL) {
+            if (k->etat == LIBRE && k->compteur_courses < k->max_courses) {
+                Course *c = premiereCourseEnAttenteEligible(courses, k->id_categorie);
                 Categorie *cat = chercherCategorieParId(categories, k->id_categorie);
                 if (c != NULL && cat != NULL) {
-                    demarrerCourse(c, k, cat, debut, fin);
+                    demarrerCourse(c, k, cat, tEvent, fin);
                     demarrees++;
-                    continuer = 1;
                 }
+            }
+            k = k->suivant;
+        }
+    }
+
+    /* Passe finale sur les karts deja libres pour d'eventuelles courses en attente eligibles */
+    Kart *k = karts;
+    while (k != NULL) {
+        if (k->etat == LIBRE && k->compteur_courses < k->max_courses) {
+            Course *c = premiereCourseEnAttenteEligible(courses, k->id_categorie);
+            Categorie *cat = chercherCategorieParId(categories, k->id_categorie);
+            if (c != NULL && cat != NULL) {
+                demarrerCourse(c, k, cat, maintenant, fin);
+                demarrees++;
             }
         }
         k = k->suivant;
     }
+
     return demarrees;
 }
 
@@ -332,15 +367,6 @@ void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories
     if (p == NULL) {
         printf("Pilote introuvable.\n");
         return;
-    }
-
-    Course *verif = *courses;
-    while (verif != NULL) {
-        if (verif->matricule_pilote == mat && (verif->etat == EN_COURS || verif->etat == EN_ATTENTE)) {
-            printf("Erreur : ce pilote a deja une course active ou en attente (#%d).\n", verif->identifiant);
-            return;
-        }
-        verif = verif->suivant;
     }
 
     afficherCategories(categories);
@@ -409,7 +435,23 @@ void validerInscription(Course **courses, Pilote *pilotes, Categorie *categories
         return;
     }
 
-    /* Kart libre : preparation + calcul duree + maj disponibilite + compteur + caisse + etat (CDC 4.3.1) */
+    /* Si le kart est libre mais que le pilote conduit deja un autre kart, mettre en attente */
+    Course *courseActivePilote = piloteEnCourse(*courses, mat);
+    if (courseActivePilote != NULL) {
+        Course *c = creerCourse(courses, mat, idCat, nbTours, EN_ATTENTE);
+        if (c == NULL) {
+            printf("Erreur : memoire insuffisante pour enregistrer l'inscription.\n");
+            return;
+        }
+        printf("Pilote #%d est deja en course (#%d) sur un autre kart.\n",
+               mat, courseActivePilote->identifiant);
+        printf("Inscription #%d placee 'en_attente' (%d tours, %d min). "
+               "Elle demarrera des que le pilote et le kart seront libres.\n",
+               c->identifiant, nbTours, duree);
+        return;
+    }
+
+    /* Kart libre et pilote libre : preparation + lancement immediat (CDC 4.3.1) */
     Course *c = creerCourse(courses, mat, idCat, nbTours, EN_ATTENTE);
     if (c == NULL) {
         printf("Erreur : memoire insuffisante pour enregistrer la course.\n");
@@ -446,8 +488,10 @@ void lancerCoursesEnAttente(Course *courses, Pilote *pilotes, Categorie *categor
                 printf("Kart #%d en course, libre dans %d min.\n", k->identifiant, minutesRestantes(k->date_disponibilite));
             } else if (k->etat == REVISION) {
                 printf("Kart #%d en revision, libre dans %d min.\n", k->identifiant, minutesRestantes(k->date_disponibilite));
-            } else {
+            } else if (k->etat == ATTENTE_REVISION) {
                 printf("Kart #%d en attente de revision : reviser le kart.\n", k->identifiant);
+            } else {
+                printf("Kart #%d libre, en attente de disponibilite du pilote #%d.\n", k->identifiant, c->matricule_pilote);
             }
         }
         c = c->suivant;
@@ -509,6 +553,7 @@ void simulerAvancementTemps(Kart *karts) {
         if (k->etat == EN_COURSE || k->etat == REVISION) {
             k->date_disponibilite -= (time_t)min * 60;
         }
+        k->date_ajout -= (time_t)min * 60;
         k = k->suivant;
     }
     printf("Horloge simulee avancee de %d minute(s).\n", min);
@@ -598,10 +643,11 @@ void afficherStatistiquesEcurie(const Categorie *categories, const Pilote *pilot
     printf("Inscriptions                : %d total (Realisees: %d | En cours: %d | En attente: %d)\n",
            totalCourses, realisees, enCours, enAttente);
 
-    printf("\n--- Taux d'occupation / utilisation des karts ---\n");
+    printf("\n--- Taux d'occupation reel et part d'activite des karts ---\n");
     if (karts == NULL) {
         printf("Aucun kart dans le parc.\n");
     } else {
+        time_t maintenant = time(NULL);
         int coursesActivesOuFinies = realisees + enCours;
         const Kart *k = karts;
         while (k != NULL) {
@@ -620,15 +666,24 @@ void afficherStatistiquesEcurie(const Categorie *categories, const Pilote *pilot
                 }
                 c = c->suivant;
             }
-            double partCourses = (coursesActivesOuFinies > 0)
-                                 ? (100.0 * (double)nbCat / (double)coursesActivesOuFinies)
-                                 : 0.0;
-            double partTemps = (totalMinutesPiste > 0)
-                               ? (100.0 * (double)minKart / (double)totalMinutesPiste)
-                               : 0.0;
-            printf("  Kart #%d (Cat #%d, %s) : %d course(s) | %d min | Part activite: %.1f%% (temps: %.1f%%) | Usure cycle: %d/%d\n",
+            double dureeServiceMin = difftime(maintenant, k->date_ajout) / 60.0;
+            if (dureeServiceMin < (double)minKart) dureeServiceMin = (double)minKart;
+            if (dureeServiceMin < 1.0) dureeServiceMin = 1.0;
+
+            double tauxOccupation = (minKart > 0) ? (100.0 * (double)minKart / dureeServiceMin) : 0.0;
+            if (tauxOccupation > 100.0) tauxOccupation = 100.0;
+
+            double partTempsParc = (totalMinutesPiste > 0)
+                                   ? (100.0 * (double)minKart / (double)totalMinutesPiste)
+                                   : 0.0;
+            double partCoursesParc = (coursesActivesOuFinies > 0)
+                                     ? (100.0 * (double)nbCat / (double)coursesActivesOuFinies)
+                                     : 0.0;
+
+            printf("  Kart #%d (Cat #%d, %s) : %d course(s) | %d min | Taux d'occupation: %.1f%% (%.0f min service) | Part parc: %.1f%% (courses: %.1f%%) | Usure: %d/%d\n",
                    k->identifiant, k->id_categorie, etatKartVersTexte(k->etat),
-                   nbCat, minKart, partCourses, partTemps, k->compteur_courses, k->max_courses);
+                   nbCat, minKart, tauxOccupation, dureeServiceMin,
+                   partTempsParc, partCoursesParc, k->compteur_courses, k->max_courses);
             k = k->suivant;
         }
     }

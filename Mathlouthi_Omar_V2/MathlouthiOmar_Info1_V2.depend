@@ -1,0 +1,62 @@
+# depslib dependency file v1.0
+1797070000 source:categorie.c
+	"categorie.h"
+
+1797070000 source:Course.c
+	"Course.h"
+
+1797070000 source:ecurie.c
+	"ecurie.h"
+
+1797070000 source:Kart.c
+	"Kart.h"
+
+1797070000 source:lib.c
+	"lib.h"
+
+1797070000 source:main.c
+	"lib.h"
+	"categorie.h"
+	"pilote.h"
+	"Kart.h"
+	"Course.h"
+	"ecurie.h"
+
+1797070000 source:pilote.c
+	"pilote.h"
+
+1797070000 lib.h
+	<ctype.h>
+	<errno.h>
+	<limits.h>
+	<math.h>
+	<signal.h>
+	<stdio.h>
+	<stdlib.h>
+	<string.h>
+	<time.h>
+	<direct.h>
+	<sys/stat.h>
+
+1797070000 categorie.h
+	"lib.h"
+
+1797070000 pilote.h
+	"lib.h"
+
+1797070000 Kart.h
+	"lib.h"
+	"categorie.h"
+
+1797070000 Course.h
+	"lib.h"
+	"pilote.h"
+	"categorie.h"
+	"Kart.h"
+
+1797070000 ecurie.h
+	"lib.h"
+	"categorie.h"
+	"pilote.h"
+	"Kart.h"
+	"Course.h"

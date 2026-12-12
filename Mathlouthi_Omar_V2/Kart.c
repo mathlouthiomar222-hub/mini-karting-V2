@@ -26,6 +26,7 @@ int saisirKart(int id, int idCat, double prixAchat, Kart *out) {
     k.etat = LIBRE;
     k.course_en_cours = -1;
     k.date_disponibilite = time(NULL);
+    k.date_ajout = k.date_disponibilite;
     k.suivant = NULL;
 
     *out = k;
@@ -56,8 +57,8 @@ int modifierUnKart(Kart *k) {
 
     if (copie.etat == LIBRE && copie.compteur_courses >= copie.max_courses) {
         copie.etat = ATTENTE_REVISION;
-    } else if (copie.etat == ATTENTE_REVISION && copie.compteur_courses < copie.max_courses) {
-        copie.etat = LIBRE;
+    } else if (copie.etat == ATTENTE_REVISION) {
+        printf("Note : le kart reste 'attente_revision' jusqu'a execution de reviserKart().\n");
     }
 
     *k = copie;
@@ -196,10 +197,11 @@ int sauvegarderKarts(const Kart *tete) {
     ecrireLigneCompteur(f, nextIdKart);
     const Kart *k = tete;
     while (k != NULL) {
-        fprintf(f, "%d;%d;%d;%d;%.2f;%.2f;%s;%d;%lld\n",
+        fprintf(f, "%d;%d;%d;%d;%.2f;%.2f;%s;%d;%lld;%lld\n",
                 k->identifiant, k->id_categorie, k->max_courses, k->compteur_courses,
                 k->prix, k->cout_revision, etatKartVersTexte(k->etat),
-                k->course_en_cours, (long long)k->date_disponibilite);
+                k->course_en_cours, (long long)k->date_disponibilite,
+                (long long)k->date_ajout);
         k = k->suivant;
     }
     int erreur = ferror(f);
@@ -217,15 +219,18 @@ int chargerKarts(Kart **tete) {
     char ligne[TAILLE_LIGNE];
     char etat[25];
     long long dateDispo;
+    long long dateAjout;
     Kart temp;
     while (fgets(ligne, sizeof(ligne), f) != NULL) {
         rognerFinLigne(ligne);
         if (ligne[0] == '\0') continue;
         if (lireLigneCompteur(ligne, &nextIdKart)) continue;
 
-        if (sscanf(ligne, "%d;%d;%d;%d;%lf;%lf;%24[^;];%d;%lld",
-                   &temp.identifiant, &temp.id_categorie, &temp.max_courses, &temp.compteur_courses,
-                   &temp.prix, &temp.cout_revision, etat, &temp.course_en_cours, &dateDispo) != 9) {
+        dateAjout = 0;
+        int n = sscanf(ligne, "%d;%d;%d;%d;%lf;%lf;%24[^;];%d;%lld;%lld",
+                       &temp.identifiant, &temp.id_categorie, &temp.max_courses, &temp.compteur_courses,
+                       &temp.prix, &temp.cout_revision, etat, &temp.course_en_cours, &dateDispo, &dateAjout);
+        if (n < 9) {
             continue;
         }
         if (temp.identifiant < 1 || temp.id_categorie < 1 ||
@@ -239,6 +244,7 @@ int chargerKarts(Kart **tete) {
 
         temp.etat = texteVersEtatKart(etat);
         temp.date_disponibilite = (time_t)dateDispo;
+        temp.date_ajout = (n == 10 && dateAjout > 0) ? (time_t)dateAjout : time(NULL);
 
         if (temp.identifiant >= nextIdKart) {
             nextIdKart = temp.identifiant + 1;

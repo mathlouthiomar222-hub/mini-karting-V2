@@ -53,8 +53,8 @@ int modifierUnKart(Kart *k) {
 
     if (copie.etat == LIBRE && copie.compteur_courses >= copie.max_courses) {
         copie.etat = ATTENTE_REVISION;
-    } else if (copie.etat == ATTENTE_REVISION && copie.compteur_courses < copie.max_courses) {
-        copie.etat = LIBRE;
+    } else if (copie.etat == ATTENTE_REVISION) {
+        printf("Note : le kart reste 'attente_revision' jusqu'a execution d'une revision.\n");
     }
 
     *k = copie;

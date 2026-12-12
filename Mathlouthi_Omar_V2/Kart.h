@@ -14,6 +14,7 @@ typedef struct Kart {
     EtatKart etat;
     int course_en_cours; /* -1 si aucune */
     time_t date_disponibilite;
+    time_t date_ajout;
     struct Kart *suivant;
 } Kart;
 
