@@ -1,6 +1,6 @@
-bin/ 
-obj/ 
-*.exe 
-*.o 
-*.depend 
-*.layout 
+bin/
+obj/
+*.exe
+*.o
+~$*
+*.tmp
